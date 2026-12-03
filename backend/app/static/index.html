@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VoiceAI Studio - Chuyển Đổi Giọng Nói & Phân Tích Đa Nền Tảng</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .active-segment {
+            background-color: rgba(59, 130, 246, 0.15);
+            border-left: 4px solid #3b82f6;
+            transition: all 0.2s ease;
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background-color: #cbd5e1;
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col font-sans">
+
+    <!-- Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center text-white shadow-md">
+                    <i class="fa-solid fa-microphone-lines text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-indigo-600">
+                        VoiceAI Studio
+                    </h1>
+                    <p class="text-xs text-slate-500">Audio to Text & Smart Document Intelligence</p>
+                </div>
+            </div>
+            <div class="flex items-center space-x-3">
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                    <span class="w-2 h-2 mr-1.5 bg-green-500 rounded-full animate-pulse"></span>
+                    API Sẵn Sàng
+                </span>
+                <a href="/docs" target="_blank" class="text-sm text-slate-600 hover:text-blue-600 flex items-center gap-1 font-medium px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 transition">
+                    <i class="fa-solid fa-book"></i> Swagger Docs
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 w-full grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Left Column: Input & Player & Transcript (7 cols) -->
+        <div class="lg:col-span-7 flex flex-col space-y-5">
+            
+            <!-- Upload & Record Card -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                <h2 class="text-base font-semibold text-slate-800 mb-3 flex items-center gap-2">
+                    <i class="fa-solid fa-cloud-arrow-up text-blue-600"></i> Nguồn Âm Thanh
+                </h2>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <!-- File Upload Box -->
+                    <label class="border-2 border-dashed border-slate-300 hover:border-blue-500 rounded-xl p-4 flex flex-col items-center justify-center cursor-pointer transition bg-slate-50 hover:bg-blue-50/30 group">
+                        <i class="fa-solid fa-file-audio text-2xl text-slate-400 group-hover:text-blue-600 mb-1 transition"></i>
+                        <span class="text-xs font-semibold text-slate-700">Tải lên tệp âm thanh</span>
+                        <span class="text-[11px] text-slate-400">MP3, WAV, M4A, OGG, AAC</span>
+                        <input type="file" id="audioFileInput" class="hidden" accept="audio/*">
+                    </label>
+
+                    <!-- Microphone Recording Box -->
+                    <div id="micBox" class="border border-slate-200 rounded-xl p-4 flex flex-col items-center justify-center bg-slate-50">
+                        <button id="btnRecord" class="w-12 h-12 rounded-full bg-red-500 hover:bg-red-600 text-white flex items-center justify-center shadow-md transition transform active:scale-95 mb-1">
+                            <i id="micIcon" class="fa-solid fa-microphone text-lg"></i>
+                        </button>
+                        <span id="recordStatus" class="text-xs font-semibold text-slate-700">Ghi âm trực tiếp</span>
+                        <span id="recordTimer" class="text-[11px] text-slate-400">Bấm micro để bắt đầu</span>
+                    </div>
+                </div>
+
+                <!-- Process Button -->
+                <div class="mt-4 flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100">
+                    <div class="flex items-center gap-2">
+                        <span id="selectedFileName" class="text-xs font-medium text-slate-600 truncate max-w-xs">Chưa chọn tệp</span>
+                    </div>
+                    <button id="btnProcess" disabled class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-xl text-sm font-semibold shadow-sm flex items-center gap-2 transition">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> Phân Tích & Chuyển Đổi
+                    </button>
+                </div>
+            </div>
+
+            <!-- Audio Player Card (Sync) -->
+            <div id="playerCard" class="hidden bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Trình phát đồng bộ</span>
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs text-slate-500 font-medium">Tốc độ:</span>
+                        <select id="playbackRate" class="text-xs border border-slate-200 rounded px-1.5 py-0.5 bg-white text-slate-700 font-medium">
+                            <option value="0.75">0.75x</option>
+                            <option value="1" selected>1.0x</option>
+                            <option value="1.25">1.25x</option>
+                            <option value="1.5">1.5x</option>
+                            <option value="2">2.0x</option>
+                        </select>
+                    </div>
+                </div>
+                <audio id="audioPlayer" controls class="w-full h-10 outline-none rounded-lg"></audio>
+                <p class="text-[11px] text-slate-400 mt-1 italic"><i class="fa-solid fa-circle-info mr-1"></i> Mẹo: Bấm vào bất kỳ câu nào bên dưới để nhảy phát ngay tại giây đó.</p>
+            </div>
+
+            <!-- Transcript Card -->
+            <div class="bg-white rounded-2xl border border-slate-200 flex flex-col flex-1 shadow-sm overflow-hidden min-h-[380px]">
+                <div class="p-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/50">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-align-left text-blue-600"></i>
+                        <h3 class="text-sm font-bold text-slate-800">Văn Bản Chép Lời (Interactive Transcript)</h3>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button id="btnCopyText" title="Sao chép toàn bộ" class="text-xs text-slate-600 hover:text-blue-600 p-1.5 rounded hover:bg-slate-100">
+                            <i class="fa-regular fa-copy"></i>
+                        </button>
+                        <button id="btnExportSrt" title="Xuất file phụ đề SRT" class="text-xs text-slate-600 hover:text-blue-600 px-2 py-1 rounded border border-slate-200 hover:bg-slate-100 font-medium">
+                            <i class="fa-solid fa-download mr-1"></i> SRT
+                        </button>
+                    </div>
+                </div>
+
+                <div id="transcriptContainer" class="p-4 flex-1 overflow-y-auto max-h-[500px] space-y-2 custom-scrollbar">
+                    <div class="flex flex-col items-center justify-center h-48 text-slate-400">
+                        <i class="fa-solid fa-lines-leaning text-4xl mb-2 text-slate-300"></i>
+                        <p class="text-sm">Chưa có văn bản. Tải lên tệp âm thanh hoặc ghi âm để bắt đầu.</p>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Right Column: AI Insights, Summary, Translation & Chat (5 cols) -->
+        <div class="lg:col-span-5 flex flex-col space-y-5">
+            
+            <!-- Tabs Menu -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-1.5 shadow-sm flex space-x-1">
+                <button class="tab-btn flex-1 py-2 text-xs font-semibold rounded-xl text-blue-600 bg-blue-50 transition" data-target="tab-summary">
+                    <i class="fa-solid fa-list-check mr-1"></i> Tóm Tắt
+                </button>
+                <button class="tab-btn flex-1 py-2 text-xs font-semibold rounded-xl text-slate-600 hover:bg-slate-50 transition" data-target="tab-keywords">
+                    <i class="fa-solid fa-tags mr-1"></i> Thuật Ngữ
+                </button>
+                <button class="tab-btn flex-1 py-2 text-xs font-semibold rounded-xl text-slate-600 hover:bg-slate-50 transition" data-target="tab-translate">
+                    <i class="fa-solid fa-language mr-1"></i> Dịch Thuật
+                </button>
+                <button class="tab-btn flex-1 py-2 text-xs font-semibold rounded-xl text-slate-600 hover:bg-slate-50 transition" data-target="tab-chat">
+                    <i class="fa-solid fa-robot mr-1"></i> Trợ Lý AI
+                </button>
+            </div>
+
+            <!-- Tab Content Container -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex-1 flex flex-col min-h-[450px]">
+                
+                <!-- TAB 1: SUMMARY -->
+                <div id="tab-summary" class="tab-pane flex flex-col space-y-4">
+                    <h4 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+                        <i class="fa-solid fa-bolt text-amber-500"></i> Tóm Tắt Ý Chính & Hành Động
+                    </h4>
+
+                    <div id="summaryContent" class="space-y-4">
+                        <div class="bg-slate-50 border border-slate-100 p-3.5 rounded-xl">
+                            <span class="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">Tổng Quan</span>
+                            <p id="summaryOverview" class="text-xs text-slate-700 leading-relaxed italic">Chưa có bản tóm tắt.</p>
+                        </div>
+
+                        <div>
+                            <span class="text-xs font-bold text-slate-600 block mb-2">Các Điểm Trọng Tâm:</span>
+                            <ul id="summaryKeyPoints" class="space-y-1.5 text-xs text-slate-700 list-disc list-inside">
+                                <li class="text-slate-400 list-none">Chưa có dữ liệu</li>
+                            </ul>
+                        </div>
+
+                        <div>
+                            <span class="text-xs font-bold text-slate-600 block mb-2">Hành Động / Quyết Định:</span>
+                            <ul id="summaryActions" class="space-y-1.5 text-xs text-slate-700 list-disc list-inside">
+                                <li class="text-slate-400 list-none">Chưa có dữ liệu</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 2: KEYWORDS & GLOSSARIES -->
+                <div id="tab-keywords" class="tab-pane hidden flex flex-col space-y-4">
+                    <h4 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+                        <i class="fa-solid fa-tag text-indigo-500"></i> Từ Khóa & Thuật Ngữ Quan Trọng
+                    </h4>
+                    <p class="text-xs text-slate-500">Các khái niệm và thuật ngữ then chốt được trích xuất tự động kèm định nghĩa ngắn gọn.</p>
+                    
+                    <div id="keywordsContainer" class="flex flex-col space-y-2.5 overflow-y-auto max-h-[420px] custom-scrollbar pr-1">
+                        <p class="text-xs text-slate-400 italic">Chưa có từ khóa nào được trích xuất.</p>
+                    </div>
+                </div>
+
+                <!-- TAB 3: TRANSLATION -->
+                <div id="tab-translate" class="tab-pane hidden flex flex-col space-y-4">
+                    <div class="flex items-center justify-between gap-2">
+                        <h4 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-globe text-blue-500"></i> Dịch Thuật Đa Ngôn Ngữ
+                        </h4>
+                        <select id="targetLangSelect" class="text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white text-slate-700 font-medium max-w-[220px]">
+                            <optgroup label="Phổ biến & Châu Á">
+                                <option value="en" selected>Tiếng Anh (English)</option>
+                                <option value="vi">Tiếng Việt (Vietnamese)</option>
+                                <option value="zh">Tiếng Trung - Giản thể</option>
+                                <option value="zh-TW">Tiếng Trung - Phồn thể</option>
+                                <option value="ja">Tiếng Nhật (Japanese)</option>
+                                <option value="ko">Tiếng Hàn (Korean)</option>
+                                <option value="th">Tiếng Thái (Thai)</option>
+                                <option value="id">Tiếng Indonesia (Indonesian)</option>
+                                <option value="ms">Tiếng Malaysia (Malay)</option>
+                                <option value="hi">Tiếng Hindi (Hindi)</option>
+                                <option value="km">Tiếng Khmer (Campuchia)</option>
+                                <option value="lo">Tiếng Lào (Lao)</option>
+                                <option value="tl">Tiếng Tagalog (Philippines)</option>
+                            </optgroup>
+                            <optgroup label="Châu Âu & Châu Mỹ">
+                                <option value="fr">Tiếng Pháp (French)</option>
+                                <option value="de">Tiếng Đức (German)</option>
+                                <option value="es">Tiếng Tây Ban Nha (Spanish)</option>
+                                <option value="pt">Tiếng Bồ Đào Nha (Portuguese)</option>
+                                <option value="it">Tiếng Ý (Italian)</option>
+                                <option value="ru">Tiếng Nga (Russian)</option>
+                                <option value="uk">Tiếng Ukraine (Ukrainian)</option>
+                                <option value="nl">Tiếng Hà Lan (Dutch)</option>
+                                <option value="pl">Tiếng Ba Lan (Polish)</option>
+                                <option value="sv">Tiếng Thụy Điển (Swedish)</option>
+                                <option value="tr">Tiếng Thổ Nhĩ Kỳ (Turkish)</option>
+                            </optgroup>
+                            <optgroup label="Trung Đông">
+                                <option value="ar">Tiếng Ả Rập (Arabic)</option>
+                            </optgroup>
+                        </select>
+                    </div>
+
+                    <button id="btnRunTranslate" class="w-full py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 border border-indigo-200 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition">
+                        <i class="fa-solid fa-arrow-right-arrow-left"></i> Tiến Hành Dịch
+                    </button>
+
+                    <div id="translationResultBox" class="border border-slate-200 bg-slate-50 rounded-xl p-3 flex-1 overflow-y-auto max-h-[380px] custom-scrollbar space-y-3">
+                        <p class="text-xs text-slate-400 italic">Chọn ngôn ngữ và bấm "Tiến Hành Dịch" (hoặc đổi ngôn ngữ sau khi đã phân tích để tự động dịch).</p>
+                    </div>
+                </div>
+
+                <!-- TAB 4: AI CHAT ASSISTANT -->
+                <div id="tab-chat" class="tab-pane hidden flex flex-col flex-1">
+                    <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-3">
+                        <h4 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-comments text-emerald-500"></i> Hỏi Đáp Nội Dung Bài Nói
+                        </h4>
+                        <span class="text-[11px] text-slate-400">Có trích dẫn mốc thời gian</span>
+                    </div>
+
+                    <!-- Chat Messages List -->
+                    <div id="chatMessages" class="flex-1 overflow-y-auto space-y-3 max-h-[320px] custom-scrollbar pr-1 mb-3">
+                        <div class="flex items-start gap-2">
+                            <div class="w-7 h-7 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-xs flex-shrink-0 font-bold">AI</div>
+                            <div class="bg-slate-100 text-slate-800 text-xs p-3 rounded-2xl rounded-tl-none max-w-[85%]">
+                                Chào bạn! Tôi là trợ lý AI. Bạn có thể hỏi tôi bất kỳ chi tiết nào về nội dung file ghi âm này. Tôi sẽ trích dẫn chính xác thời điểm trong audio để bạn nghe lại!
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Chat Input -->
+                    <div class="flex items-center gap-2 pt-2 border-t border-slate-100">
+                        <input type="text" id="chatInput" placeholder="Ví dụ: Ai đã nhắc đến kế hoạch quý 3?..." class="flex-1 text-xs border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:border-blue-500">
+                        <button id="btnSendChat" class="w-9 h-9 rounded-xl bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center transition shadow-sm">
+                            <i class="fa-solid fa-paper-plane text-xs"></i>
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+
+    </main>
+
+    <!-- Notification Toast -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-lg text-xs flex items-center gap-2">
+        <i id="toastIcon" class="fa-solid fa-circle-check text-green-400"></i>
+        <span id="toastMsg">Thông báo</span>
+    </div>
+
+    <!-- Application Script -->
+    <script>
+        let currentAudioFile = null;
+        let currentTranscriptData = null;
+        let currentTranslationData = null;
+        let mediaRecorder = null;
+        let recordedChunks = [];
+        let recordInterval = null;
+        let recordSeconds = 0;
+
+        // Elements
+        const audioFileInput = document.getElementById('audioFileInput');
+        const selectedFileName = document.getElementById('selectedFileName');
+        const btnProcess = document.getElementById('btnProcess');
+        const audioPlayer = document.getElementById('audioPlayer');
+        const playerCard = document.getElementById('playerCard');
+        const playbackRate = document.getElementById('playbackRate');
+        const transcriptContainer = document.getElementById('transcriptContainer');
+        const btnRecord = document.getElementById('btnRecord');
+        const micIcon = document.getElementById('micIcon');
+        const recordStatus = document.getElementById('recordStatus');
+        const recordTimer = document.getElementById('recordTimer');
+
+        // Tabs logic
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.tab-btn').forEach(b => {
+                    b.classList.remove('text-blue-600', 'bg-blue-50');
+                    b.classList.add('text-slate-600');
+                });
+                btn.classList.add('text-blue-600', 'bg-blue-50');
+                btn.classList.remove('text-slate-600');
+
+                document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
+                const target = document.getElementById(btn.getAttribute('data-target'));
+                if (target) target.classList.remove('hidden');
+            });
+        });
+
+        // Toast Helper
+        function showToast(msg, isError = false) {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toastMsg');
+            const toastIcon = document.getElementById('toastIcon');
+            toastMsg.innerText = msg;
+            toastIcon.className = isError ? "fa-solid fa-circle-exclamation text-red-400" : "fa-solid fa-circle-check text-green-400";
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        // File Selection
+        audioFileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                currentAudioFile = file;
+                selectedFileName.innerText = file.name + ` (${(file.size / (1024 * 1024)).toFixed(2)} MB)`;
+                btnProcess.disabled = false;
+                audioPlayer.src = URL.createObjectURL(file);
+                playerCard.classList.remove('hidden');
+                showToast("Đã tải tệp âm thanh thành công!");
+            }
+        });
+
+        // Microphone Recording
+        btnRecord.addEventListener('click', async () => {
+            if (mediaRecorder && mediaRecorder.state === 'recording') {
+                // Dừng ghi âm
+                mediaRecorder.stop();
+                clearInterval(recordInterval);
+                btnRecord.classList.remove('bg-yellow-500', 'animate-pulse');
+                btnRecord.classList.add('bg-red-500');
+                micIcon.className = "fa-solid fa-microphone text-lg";
+                recordStatus.innerText = "Đã ghi âm xong";
+            } else {
+                // Bắt đầu ghi âm
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    recordedChunks = [];
+                    mediaRecorder = new MediaRecorder(stream);
+
+                    mediaRecorder.ondataavailable = (e) => {
+                        if (e.data.size > 0) recordedChunks.push(e.data);
+                    };
+
+                    mediaRecorder.onstop = () => {
+                        const blob = new Blob(recordedChunks, { type: 'audio/webm' });
+                        currentAudioFile = new File([blob], `recording_${Date.now()}.webm`, { type: 'audio/webm' });
+                        selectedFileName.innerText = currentAudioFile.name;
+                        btnProcess.disabled = false;
+                        audioPlayer.src = URL.createObjectURL(blob);
+                        playerCard.classList.remove('hidden');
+                        showToast("Đã lưu bản ghi âm micro!");
+                    };
+
+                    mediaRecorder.start();
+                    recordSeconds = 0;
+                    recordInterval = setInterval(() => {
+                        recordSeconds++;
+                        const m = Math.floor(recordSeconds / 60).toString().padStart(2, '0');
+                        const s = (recordSeconds % 60).toString().padStart(2, '0');
+                        recordTimer.innerText = `${m}:${s} - Đang ghi âm...`;
+                    }, 1000);
+
+                    btnRecord.classList.remove('bg-red-500');
+                    btnRecord.classList.add('bg-yellow-500', 'animate-pulse');
+                    micIcon.className = "fa-solid fa-stop text-lg";
+                    recordStatus.innerText = "Đang thu âm...";
+                } catch (err) {
+                    showToast("Không thể truy cập microphone: " + err.message, true);
+                }
+            }
+        });
+
+        // Speed change
+        playbackRate.addEventListener('change', (e) => {
+            audioPlayer.playbackRate = parseFloat(e.target.value);
+        });
+
+        // Process Button Handler (Pipeline 1 chạm)
+        btnProcess.addEventListener('click', async () => {
+            if (!currentAudioFile) return;
+
+            btnProcess.disabled = true;
+            btnProcess.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Đang phân tích...`;
+
+            const formData = new FormData();
+            formData.append('file', currentAudioFile);
+            formData.append('target_language', document.getElementById('targetLangSelect').value);
+
+            try {
+                const res = await fetch('/api/process-all', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!res.ok) {
+                    const errText = await res.text();
+                    let msg = errText;
+                    try { msg = JSON.parse(errText).detail || errText; } catch (_) {}
+                    throw new Error(msg);
+                }
+
+                const data = await res.json();
+                currentTranscriptData = data.transcription;
+
+                // Render Transcript
+                renderTranscript(data.transcription?.segments || []);
+
+                // Render Summary
+                renderSummary(data.summary || {});
+
+                // Render Keywords
+                renderKeywords(data.keywords?.keywords || []);
+
+                // Render Translation if any
+                if (data.translation) {
+                    renderTranslation(data.translation);
+                }
+
+                showToast("Phiên âm & Phân tích hoàn tất!");
+            } catch (err) {
+                showToast("Lỗi xử lý: " + err.message, true);
+            } finally {
+                btnProcess.disabled = false;
+                btnProcess.innerHTML = `<i class="fa-solid fa-wand-magic-sparkles"></i> Phân Tích & Chuyển Đổi`;
+            }
+        });
+
+        // Render Transcript Segments with Click-to-seek
+        function renderTranscript(segments) {
+            transcriptContainer.innerHTML = '';
+            if (!segments || segments.length === 0) {
+                transcriptContainer.innerHTML = `<p class="text-xs text-slate-400">Không có phân đoạn nào.</p>`;
+                return;
+            }
+
+            segments.forEach(seg => {
+                const div = document.createElement('div');
+                div.id = `seg-${seg.id}`;
+                div.className = "p-2.5 rounded-xl border border-transparent hover:border-slate-200 hover:bg-slate-50 cursor-pointer transition flex items-start gap-3 group";
+                
+                const formatTime = (secs) => {
+                    const m = Math.floor(secs / 60).toString().padStart(2, '0');
+                    const s = Math.floor(secs % 60).toString().padStart(2, '0');
+                    return `${m}:${s}`;
+                };
+
+                div.innerHTML = `
+                    <button class="text-[11px] font-mono px-2 py-0.5 rounded bg-blue-50 text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition flex-shrink-0 mt-0.5">
+                        <i class="fa-solid fa-play text-[9px] mr-1"></i>${formatTime(seg.start)}
+                    </button>
+                    <div class="flex-1">
+                        ${seg.speaker ? `<span class="text-[11px] font-bold text-slate-400 block mb-0.5">${seg.speaker}</span>` : ''}
+                        <p class="text-xs text-slate-800 leading-relaxed">${seg.text}</p>
+                    </div>
+                `;
+
+                div.addEventListener('click', () => {
+                    audioPlayer.currentTime = seg.start;
+                    audioPlayer.play();
+                });
+
+                transcriptContainer.appendChild(div);
+            });
+        }
+
+        // Karaoke Audio-Sync Highlighting
+        audioPlayer.addEventListener('timeupdate', () => {
+            if (!currentTranscriptData || !currentTranscriptData.segments) return;
+            const current = audioPlayer.currentTime;
+
+            currentTranscriptData.segments.forEach(seg => {
+                const el = document.getElementById(`seg-${seg.id}`);
+                if (!el) return;
+
+                if (current >= seg.start && current <= seg.end) {
+                    el.classList.add('active-segment');
+                } else {
+                    el.classList.remove('active-segment');
+                }
+            });
+        });
+
+        // Render Summary
+        function renderSummary(summary) {
+            document.getElementById('summaryOverview').innerText = summary.overview || "Không có tóm tắt.";
+            
+            const kpList = document.getElementById('summaryKeyPoints');
+            kpList.innerHTML = '';
+            (summary.key_points || []).forEach(kp => {
+                const li = document.createElement('li');
+                li.innerText = kp;
+                kpList.appendChild(li);
+            });
+
+            const actList = document.getElementById('summaryActions');
+            actList.innerHTML = '';
+            (summary.action_items || []).forEach(act => {
+                const li = document.createElement('li');
+                li.innerText = act;
+                actList.appendChild(li);
+            });
+        }
+
+        // Render Keywords
+        function renderKeywords(keywords) {
+            const container = document.getElementById('keywordsContainer');
+            container.innerHTML = '';
+            if (!keywords || keywords.length === 0) {
+                container.innerHTML = `<p class="text-xs text-slate-400 italic">Không có thuật ngữ nào.</p>`;
+                return;
+            }
+
+            keywords.forEach(kw => {
+                const card = document.createElement('div');
+                card.className = "bg-slate-50 border border-slate-200/80 rounded-xl p-3 hover:border-indigo-300 transition";
+                card.innerHTML = `
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-xs font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded">${kw.term}</span>
+                        <span class="text-[10px] text-slate-400 font-medium">${kw.category || 'Chung'}</span>
+                    </div>
+                    <p class="text-xs text-slate-600 mt-1">${kw.definition}</p>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        // Render Translation
+        function renderTranslation(translation) {
+            currentTranslationData = translation;
+            const box = document.getElementById('translationResultBox');
+            box.innerHTML = '';
+
+            if (!translation || (!translation.translated_full_text && (!translation.translated_segments || translation.translated_segments.length === 0))) {
+                box.innerHTML = `<p class="text-xs text-slate-400 italic">Không có dữ liệu bản dịch.</p>`;
+                return;
+            }
+
+            const selectEl = document.getElementById('targetLangSelect');
+            const selectedOption = selectEl.querySelector(`option[value="${translation.target_language}"]`);
+            const langLabel = selectedOption ? selectedOption.textContent : (translation.target_language || '').toUpperCase();
+
+            // Header bar with language badge & copy action
+            const header = document.createElement('div');
+            header.className = "flex items-center justify-between gap-2 pb-2 border-b border-slate-200";
+            header.innerHTML = `
+                <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg">
+                    <i class="fa-solid fa-language"></i> ${langLabel}
+                </span>
+                <button id="btnCopyTranslation" class="text-[11px] text-slate-600 hover:text-blue-600 px-2 py-1 rounded border border-slate-200 bg-white hover:bg-slate-50 transition font-medium">
+                    <i class="fa-regular fa-copy mr-1"></i> Sao chép
+                </button>
+            `;
+            box.appendChild(header);
+
+            header.querySelector('#btnCopyTranslation').addEventListener('click', () => {
+                navigator.clipboard.writeText(translation.translated_full_text || '');
+                showToast("Đã sao chép bản dịch!");
+            });
+
+            // Full translated text
+            const fullWrap = document.createElement('div');
+            fullWrap.className = "bg-white border border-slate-200/80 rounded-lg p-2.5";
+            const p = document.createElement('p');
+            p.className = "text-xs text-slate-800 leading-relaxed font-sans";
+            p.innerText = translation.translated_full_text || '';
+            fullWrap.appendChild(p);
+            box.appendChild(fullWrap);
+
+            // Segment-by-segment translation with clickable timestamps
+            if (translation.translated_segments && translation.translated_segments.length > 0) {
+                const segTitle = document.createElement('div');
+                segTitle.className = "text-[11px] font-bold text-slate-500 uppercase tracking-wider pt-1";
+                segTitle.innerText = "Chi tiết theo mốc thời gian:";
+                box.appendChild(segTitle);
+
+                const formatTime = (secs) => {
+                    const m = Math.floor(secs / 60).toString().padStart(2, '0');
+                    const s = Math.floor(secs % 60).toString().padStart(2, '0');
+                    return `${m}:${s}`;
+                };
+
+                const segList = document.createElement('div');
+                segList.className = "space-y-1.5";
+                translation.translated_segments.forEach(seg => {
+                    const item = document.createElement('div');
+                    item.className = "p-2 rounded-lg bg-white border border-slate-200/70 hover:border-indigo-300 cursor-pointer transition flex items-start gap-2";
+                    item.innerHTML = `
+                        <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-600 flex-shrink-0 mt-0.5">
+                            ${formatTime(seg.start)}
+                        </span>
+                        <p class="text-xs text-slate-700 leading-relaxed flex-1"></p>
+                    `;
+                    item.querySelector('p').innerText = seg.text;
+                    item.addEventListener('click', () => {
+                        audioPlayer.currentTime = seg.start;
+                        audioPlayer.play();
+                    });
+                    segList.appendChild(item);
+                });
+                box.appendChild(segList);
+            }
+        }
+
+        // Run translation (used by both button click & language dropdown change)
+        async function runTranslation() {
+            if (!currentTranscriptData) {
+                showToast("Vui lòng tải và phân tích âm thanh trước!", true);
+                return;
+            }
+            const selectEl = document.getElementById('targetLangSelect');
+            const lang = selectEl.value;
+            const selectedOption = selectEl.options[selectEl.selectedIndex];
+            const langLabel = selectedOption ? selectedOption.textContent : lang.toUpperCase();
+            const btn = document.getElementById('btnRunTranslate');
+            const box = document.getElementById('translationResultBox');
+
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Đang dịch sang ${langLabel}...`;
+            box.innerHTML = `
+                <div class="flex items-center justify-center py-8 text-xs text-indigo-600 gap-2">
+                    <i class="fa-solid fa-spinner fa-spin"></i>
+                    <span>Đang dịch văn bản sang ${langLabel}...</span>
+                </div>
+            `;
+
+            try {
+                const res = await fetch('/api/translate', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        full_text: currentTranscriptData.full_text,
+                        segments: currentTranscriptData.segments,
+                        target_language: lang
+                    })
+                });
+                if (!res.ok) {
+                    throw new Error(await res.text());
+                }
+                const data = await res.json();
+                renderTranslation(data);
+                showToast(`Đã dịch xong sang ${langLabel}!`);
+            } catch (e) {
+                box.innerHTML = `<p class="text-xs text-red-500">Lỗi dịch thuật: ${e.message}</p>`;
+                showToast("Lỗi dịch: " + e.message, true);
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = `<i class="fa-solid fa-arrow-right-arrow-left"></i> Tiến Hành Dịch`;
+            }
+        }
+
+        // Translate Button & Language Select Change Handlers
+        document.getElementById('btnRunTranslate').addEventListener('click', runTranslation);
+        document.getElementById('targetLangSelect').addEventListener('change', () => {
+            if (currentTranscriptData) {
+                runTranslation();
+            }
+        });
+
+        // Chat Q&A Assistant Handler
+        document.getElementById('btnSendChat').addEventListener('click', sendChatMessage);
+        document.getElementById('chatInput').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') sendChatMessage();
+        });
+
+        async function sendChatMessage() {
+            const input = document.getElementById('chatInput');
+            const q = input.value.trim();
+            if (!q) return;
+
+            if (!currentTranscriptData) {
+                showToast("Cần phiên âm nội dung trước khi hỏi trợ lý AI!", true);
+                return;
+            }
+
+            const chatMessages = document.getElementById('chatMessages');
+            
+            // Add user message
+            const userMsgDiv = document.createElement('div');
+            userMsgDiv.className = "flex items-start justify-end gap-2";
+            userMsgDiv.innerHTML = `
+                <div class="bg-blue-600 text-white text-xs p-3 rounded-2xl rounded-tr-none max-w-[85%]">
+                    ${q}
+                </div>
+            `;
+            chatMessages.appendChild(userMsgDiv);
+            input.value = '';
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+
+            // Loading AI bubble
+            const loadingDiv = document.createElement('div');
+            loadingDiv.className = "flex items-start gap-2";
+            loadingDiv.id = "chat-loading";
+            loadingDiv.innerHTML = `
+                <div class="w-7 h-7 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-xs flex-shrink-0 font-bold">AI</div>
+                <div class="bg-slate-100 text-slate-500 text-xs p-3 rounded-2xl rounded-tl-none">
+                    <i class="fa-solid fa-spinner fa-spin mr-1"></i> Đang tra cứu nội dung bài nói...
+                </div>
+            `;
+            chatMessages.appendChild(loadingDiv);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+
+            try {
+                const res = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        question: q,
+                        full_text: currentTranscriptData.full_text,
+                        segments: currentTranscriptData.segments,
+                        history: []
+                    })
+                });
+
+                const data = await res.json();
+                document.getElementById('chat-loading')?.remove();
+
+                const aiMsgDiv = document.createElement('div');
+                aiMsgDiv.className = "flex items-start gap-2";
+                
+                let citationHtml = '';
+                if (data.citations && data.citations.length > 0) {
+                    citationHtml = '<div class="mt-2 pt-2 border-t border-slate-200/60 space-y-1">';
+                    data.citations.forEach(c => {
+                        citationHtml += `
+                            <button onclick="audioPlayer.currentTime=${c.timestamp_start};audioPlayer.play();" class="text-[10px] text-blue-600 hover:underline flex items-center gap-1 font-medium bg-blue-50 px-2 py-0.5 rounded">
+                                <i class="fa-solid fa-volume-high text-[9px]"></i> Nghe lại [${c.timestamp_start}s - ${c.timestamp_end}s]: "${c.segment_text.slice(0, 40)}..."
+                            </button>
+                        `;
+                    });
+                    citationHtml += '</div>';
+                }
+
+                aiMsgDiv.innerHTML = `
+                    <div class="w-7 h-7 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-xs flex-shrink-0 font-bold">AI</div>
+                    <div class="bg-slate-100 text-slate-800 text-xs p-3 rounded-2xl rounded-tl-none max-w-[85%]">
+                        <p>${data.answer}</p>
+                        ${citationHtml}
+                    </div>
+                `;
+                chatMessages.appendChild(aiMsgDiv);
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+            } catch (err) {
+                document.getElementById('chat-loading')?.remove();
+                showToast("Lỗi chat: " + err.message, true);
+            }
+        }
+
+        // Export SRT
+        document.getElementById('btnExportSrt').addEventListener('click', () => {
+            if (!currentTranscriptData || !currentTranscriptData.segments) {
+                showToast("Không có dữ liệu để xuất!", true);
+                return;
+            }
+
+            const formatSrtTime = (seconds) => {
+                const d = new Date(seconds * 1000);
+                const hh = String(Math.floor(seconds / 3600)).padStart(2, '0');
+                const mm = String(d.getUTCMinutes()).padStart(2, '0');
+                const ss = String(d.getUTCSeconds()).padStart(2, '0');
+                const ms = String(d.getUTCMilliseconds()).padStart(3, '0');
+                return `${hh}:${mm}:${ss},${ms}`;
+            };
+
+            let srtContent = "";
+            currentTranscriptData.segments.forEach((seg, idx) => {
+                srtContent += `${idx + 1}\n`;
+                srtContent += `${formatSrtTime(seg.start)} --> ${formatSrtTime(seg.end)}\n`;
+                srtContent += `${seg.text}\n\n`;
+            });
+
+            const blob = new Blob([srtContent], { type: 'text/plain;charset=utf-8' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `subtitle_${Date.now()}.srt`;
+            a.click();
+            showToast("Đã tải xuống file phụ đề .SRT!");
+        });
+
+        // Copy Full Text
+        document.getElementById('btnCopyText').addEventListener('click', () => {
+            if (!currentTranscriptData) return;
+            navigator.clipboard.writeText(currentTranscriptData.full_text);
+            showToast("Đã sao chép toàn bộ văn bản vào clipboard!");
+        });
+    </script>
+</body>
+</html>
